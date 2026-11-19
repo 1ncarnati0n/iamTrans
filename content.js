@@ -28,6 +28,13 @@
   const isReplace = () => document.documentElement.classList.contains('iat-replace');
   const swap = (r, on) => r.nodes.forEach((n, i) => (n.data = on ? r.ko[i] : r.orig[i]));
 
+  // Toolbar badge: busy while anything is queued or in flight, on when idle, err after a failure.
+  let lastState = 'off';
+  function report() {
+    const st = !io ? (engine ? 'err' : 'off') : active || pending.length || queue.size ? 'busy' : 'on';
+    if (st !== lastState) chrome.runtime.sendMessage({ type: 'state', state: (lastState = st) }).catch(() => {});
+  }
+
   chrome.runtime.onMessage.addListener((m, _s, send) => {
     if (m.type === 'start') { start(m.engine); setMode(m.mode); }
     if (m.type === 'mode') setMode(m.mode);
@@ -50,6 +57,7 @@
     io = new IntersectionObserver((entries) => {
       for (const en of entries) if (en.isIntersecting) { io.unobserve(en.target); queue.add(en.target); }
       if (queue.size) { clearTimeout(timer); timer = setTimeout(flush, 150); }
+      report();
     }, { rootMargin: '300px 0px' });
     scan(document.body);
     mo = new MutationObserver((muts) => {
@@ -58,6 +66,7 @@
       }
     });
     mo.observe(document.body, { childList: true, subtree: true });
+    report();
   }
 
   function restore() {
@@ -70,6 +79,7 @@
     engine = null;
     gen++;
     seen = new WeakSet();
+    report();
   }
 
   function scan(root) {
@@ -139,6 +149,7 @@
       active++;
       runBatch(pending.shift()).finally(() => { active--; pump(); });
     }
+    report();
   }
 
   async function runBatch(batch) {
@@ -157,6 +168,7 @@
       // Leave failed blocks untouched and stop, instead of hiding the page behind error text.
       console.warn('[iamTrans]', err);
       stop();
+      report();
       toast('번역 실패: ' + err.message);
     }
   }

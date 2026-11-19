@@ -7,10 +7,21 @@ chrome.runtime.onMessage.addListener((msg, _sender, send) => {
     env().then((e) => send({ deeplKey: !!e.DEEPL_API_KEY, claudeKey: !!e.ANTHROPIC_API_KEY, claudeModel: !!e.CLAUDE_MODEL }));
     return true;
   }
+  if (msg.type === 'state') return badge(_sender.tab?.id, msg.state);
   if (msg.type !== 'translate') return;
   run(msg.engine, msg.texts).then((result) => send({ result }), (e) => send({ error: e.message || String(e) }));
   return true; // async response
 });
+
+const BADGE = { busy: ['…', '#f59e0b'], on: ['ON', '#111111'], err: ['!', '#dc2626'], off: [''] };
+function badge(tabId, state) {
+  if (!tabId) return;
+  const [text, color] = BADGE[state] || BADGE.off;
+  chrome.action.setBadgeText({ tabId, text });
+  if (color) chrome.action.setBadgeBackgroundColor({ tabId, color });
+}
+// A tab-specific badge survives navigation; the new page starts untranslated.
+chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.status === 'loading') badge(tabId, 'off'); });
 
 chrome.commands.onCommand.addListener(async (cmd, tab) => {
   if (cmd !== 'toggle-translate' || !tab?.id) return;

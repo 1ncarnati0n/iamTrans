@@ -3,46 +3,76 @@
 <head>
 <meta charset="utf-8">
 <style>
-  body { width: 280px; font: 13px system-ui, sans-serif; margin: 12px; }
-  fieldset { border: 1px solid #ddd; border-radius: 6px; margin: 0 0 10px; }
-  label { display: block; margin: 4px 0; }
-  input[type=password], input[type=text] { width: 100%; box-sizing: border-box; }
-  .row { display: flex; gap: 6px; }
-  .row button { flex: 1; padding: 6px; }
-  #status { margin-top: 8px; color: #555; min-height: 1em; }
-  [hidden] { display: none; }
-  .hint { margin-top: 6px; color: #888; font-size: 12px; }
+  :root {
+    color-scheme: light dark;
+    --bg: #fff; --fg: #1f2328; --muted: #6b7280; --line: #e5e7eb; --soft: #f3f4f6; --accent: #111111; --on-accent: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1c1d21; --fg: #e6e7ea; --muted: #9ca3af; --line: #2f3137; --soft: #26282d; --accent: #f2f2f2; --on-accent: #111; }
+  }
+  * { box-sizing: border-box; }
+  body { width: 300px; margin: 0; padding: 14px; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-weight: 600; font-size: 14px; }
+  header img { width: 20px; height: 20px; }
+  .label { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+  section { margin-bottom: 12px; }
+
+  /* Segmented control: the radio stays in the label (keyboard + popup.js), only the pill is visible. */
+  .seg { display: flex; padding: 3px; gap: 2px; background: var(--soft); border-radius: 9px; }
+  .seg label { flex: 1; text-align: center; padding: 6px 4px; border-radius: 7px; cursor: pointer; color: var(--muted); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(:checked) { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .field { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+  .field input { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); font: inherit; }
+  .field input:focus { outline: none; border-color: var(--accent); }
+  .field input:disabled { background: var(--soft); }
+
+  .row { display: flex; gap: 8px; margin-top: 4px; }
+  button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: var(--soft); }
+  #go { flex: 2; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  #go:hover { opacity: .85; }
+  #status { margin-top: 10px; color: var(--fg); min-height: 1em; font-size: 12px; }
+  #status:empty { display: none; }
+  .hint { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-  <fieldset>
-    <legend>엔진</legend>
-    <label><input type="radio" name="engine" value="chrome"> Chrome 내장 (무료·온디바이스)</label>
-    <label><input type="radio" name="engine" value="deepl"> DeepL</label>
-    <label><input type="radio" name="engine" value="claude"> Claude</label>
-  </fieldset>
+  <header><img src="icons/icon32.png" alt="">iamTrans</header>
 
-  <fieldset id="deeplBox" hidden>
-    <legend>DeepL</legend>
-    <label>API 키 (Free 키는 :fx 로 끝남)<input type="password" id="deeplKey" autocomplete="off"></label>
-  </fieldset>
+  <section>
+    <p class="label">엔진</p>
+    <div class="seg">
+      <label title="무료 · 온디바이스"><input type="radio" name="engine" value="chrome">Chrome</label>
+      <label><input type="radio" name="engine" value="deepl">DeepL</label>
+      <label><input type="radio" name="engine" value="claude">Claude</label>
+    </div>
 
-  <fieldset id="claudeBox" hidden>
-    <legend>Claude</legend>
-    <label>API 키<input type="password" id="claudeKey" autocomplete="off"></label>
-    <label>모델<input type="text" id="claudeModel" list="models"></label>
-    <datalist id="models">
-      <option value="claude-opus-5-5">
-      <option value="claude-sonnet-5-5">
-      <option value="claude-haiku-5-5">
-    </datalist>
-  </fieldset>
+    <div id="deeplBox" hidden>
+      <label class="field">API 키 <small>(Free 키는 :fx 로 끝남)</small><input type="password" id="deeplKey" autocomplete="off"></label>
+    </div>
 
-  <fieldset>
-    <legend>표시</legend>
-    <label><input type="radio" name="mode" value="bilingual"> 영한 병렬 (원문 + 번역)</label>
-    <label><input type="radio" name="mode" value="replace"> 번역으로 대체</label>
-  </fieldset>
+    <div id="claudeBox" hidden>
+      <label class="field">API 키<input type="password" id="claudeKey" autocomplete="off"></label>
+      <label class="field">모델<input type="text" id="claudeModel" list="models"></label>
+      <datalist id="models">
+        <option value="claude-opus-5-5">
+        <option value="claude-sonnet-5-5">
+        <option value="claude-haiku-5-5">
+      </datalist>
+    </div>
+  </section>
+
+  <section>
+    <p class="label">표시</p>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="bilingual">원문 + 번역</label>
+      <label><input type="radio" name="mode" value="replace">번역만</label>
+    </div>
+  </section>
 
   <div class="row">
     <button id="go">번역</button>
