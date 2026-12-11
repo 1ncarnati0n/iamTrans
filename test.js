@@ -1,6 +1,7 @@
 // node test.js
 const assert = require('assert');
 const { splitPH, shouldTranslate, toDeeplHtml, fromDeeplHtml, distribute, parseEnv } = require('./lib.js');
+const { maskKey, encryptPayload, decryptPayload } = require('./vault.js');
 
 assert.deepStrictEqual(splitPH('Call ⟦0⟧ then ⟦1⟧.'), ['Call ', { id: 0 }, ' then ', { id: 1 }, '.']);
 assert.deepStrictEqual(splitPH('⟦0⟧'), [{ id: 0 }]);
@@ -51,4 +52,39 @@ assert.deepStrictEqual(
   parseEnv('# keys\nDEEPL_API_KEY=abc:fx\r\n\nexport ANTHROPIC_API_KEY = "sk-ant-x"\nCLAUDE_MODEL=\'claude-haiku-5-5\'\n#X=1'),
   { DEEPL_API_KEY: 'abc:fx', ANTHROPIC_API_KEY: 'sk-ant-x', CLAUDE_MODEL: 'claude-haiku-5-5' });
 
-console.log('ok');
+assert.strictEqual(maskKey(''), '');
+assert.strictEqual(maskKey('ab'), '••••');
+assert.strictEqual(maskKey('1234'), '••••');
+assert.strictEqual(maskKey('sk-ant-123456'), '••••3456');
+
+(async () => {
+  const payload = {
+    deeplKey: 'abcd-efgh:fx',
+    claudeKey: 'sk-ant-api03-' + 'x'.repeat(120),
+    empty: '',
+    note: '한글 마스터 키 테스트 🔐',
+  };
+  const pass = '한글-passphrase-1234!';
+  const blob1 = await encryptPayload(payload, pass);
+  const blob2 = await encryptPayload(payload, pass);
+
+  assert.strictEqual(blob1.v, 1);
+  assert.notStrictEqual(blob1.salt, blob2.salt);
+  assert.notStrictEqual(blob1.iv, blob2.iv);
+  assert.notStrictEqual(blob1.ct, blob2.ct);
+
+  assert.deepStrictEqual(await decryptPayload(blob1, pass), payload);
+  assert.deepStrictEqual(await decryptPayload(blob2, pass), payload);
+
+  await assert.rejects(() => decryptPayload(blob1, 'wrong-passphrase'), /마스터 비밀번호/);
+
+  const tamperedBytes = Buffer.from(blob1.ct, 'base64');
+  tamperedBytes[0] ^= 0xff;
+  const tampered = { ...blob1, ct: tamperedBytes.toString('base64') };
+  await assert.rejects(() => decryptPayload(tampered, pass), /마스터 비밀번호/);
+
+  console.log('ok');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

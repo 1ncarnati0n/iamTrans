@@ -2,6 +2,9 @@
 // append the translation inside the block. "replace" mode just hides the original via CSS,
 // so switching modes never re-requests and the page's own nodes are never rewritten.
 (() => {
+  if (window.__iatLoaded) return;
+  window.__iatLoaded = true;
+
   // Inert inline nodes: kept verbatim (cloned) inside a translated sentence.
   const INERT = 'code,kbd,samp,var,math,.katex,.MathJax,mjx-container,svg,img,picture,[translate="no"],.notranslate';
   // Interactive / dev UI: never translated, and a block containing one is left alone.
@@ -36,6 +39,7 @@
   }
 
   chrome.runtime.onMessage.addListener((m, _s, send) => {
+    if (m.type === 'ping') { send({ ok: true }); return; }
     if (m.type === 'start') { start(m.engine); setMode(m.mode); }
     if (m.type === 'mode') setMode(m.mode);
     if (m.type === 'restore') restore();

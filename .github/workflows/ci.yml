@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run unit tests
+        run: node test.js
+
+      - name: Check JS syntax
+        run: node --check background.js vault.js lib.js content.js popup.js
+
+      - name: Build release archive
+        run: bash scripts/pack.sh

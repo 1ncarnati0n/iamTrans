@@ -25,20 +25,35 @@
 
 ## 설치
 
-1. 이 저장소를 내려받습니다.
-   ```sh
-   git clone https://github.com/1ncarnati0n/iamTrans.git
-   ```
+### 1) Chrome Web Store (등록 예정)
+스토어 등록 후 원클릭으로 설치하고 자동 업데이트를 받을 수 있습니다.
+
+### 2) GitHub Releases (ZIP 설치)
+1. [Releases](https://github.com/1ncarnati0n/iamTrans/releases)에서 `iamTrans-v*.zip` 파일을 내려받아 압축을 풉니다.
 2. 크롬에서 `chrome://extensions`를 열고 오른쪽 위 **개발자 모드**를 켭니다.
-3. **압축해제된 확장 프로그램을 로드합니다**를 눌러 `iamTrans` 폴더를 선택합니다.
-4. 설치 전에 열려 있던 탭은 새로고침해야 동작합니다.
+3. **압축해제된 확장 프로그램을 로드합니다**를 눌러 압축 해제한 폴더를 선택합니다.
 
-## API 키 설정 (.env)
+### 3) 개발자용 소스 설치
+```sh
+git clone https://github.com/1ncarnati0n/iamTrans.git
+```
+`chrome://extensions`에서 **개발자 모드**를 켠 뒤 `iamTrans` 폴더를 로드합니다.
+(필요한 경우에만 동적 스크립트를 주입하므로, 이미 열려 있던 탭도 바로 번역할 수 있습니다.)
 
-DeepL·Claude 키는 확장 폴더의 `.env` 파일로 관리하는 것을 권장합니다. 크롬 화면에 키를 입력하지 않아도 되고, 크롬 동기화·백업에도 섞이지 않습니다.
+## API 키 설정 및 보안
+
+DeepL 또는 Claude 엔진을 사용할 때는 팝업에서 본인의 API 키를 입력합니다. 입력한 키는 팝업 UI에 평문으로 다시 표시되지 않으며(끝 4자리만 마스킹 표시), Google 계정 동기화(`chrome.storage.sync`)를 사용하지 않습니다.
+
+### 보관 방식 선택 (팝업 → API 키 보관 방식)
+- **로컬** (기본): 이 기기의 `chrome.storage.local`에만 저장합니다.
+- **세션**: 브라우저 메모리(`chrome.storage.session`)에만 보관하며 브라우저를 닫으면 자동 삭제됩니다.
+- **암호화**: 마스터 비밀번호(`PBKDF2` + `AES-GCM`)로 암호화해 디스크에 저장하고, 잠금 해제 상태는 브라우저 세션에만 유지합니다.
+
+### 개발자용 `.env` 설정 (압축해제 로드 전용)
+로컬에서 소스를 직접 로드해 쓸 때는 `manifest.json`과 같은 폴더에 `.env`를 둘 수 있습니다(스토어 설치판에서는 비활성화됨).
 
 ```sh
-cp .env.example .env   # manifest.json 과 같은 폴더
+cp .env.example .env
 ```
 
 ```
@@ -49,15 +64,19 @@ ANTHROPIC_WORKSPACE_ID=        # 선택: 여러 워크스페이스에 걸친 자
 ```
 
 - 저장한 뒤 `chrome://extensions`에서 iamTrans를 **새로고침**하세요.
-- `.env`에 있는 값은 팝업 입력보다 우선하며, 팝업에는 ".env 에서 불러옴"으로 표시됩니다(값은 표시되지 않음).
-- `.env`는 `.gitignore`에 들어 있어 커밋되지 않습니다. 웹페이지에서는 읽을 수 없고, 확장의 백그라운드만 읽습니다.
-- 디스크에는 평문으로 저장되므로, 이 확장 전용 키를 발급하고 Anthropic workspace 지출 한도와 DeepL 사용량 한도를 걸어 두세요.
-- 확장 폴더를 zip 등으로 남에게 줄 때는 `.env`를 빼야 합니다.
+- `.env` 값은 팝업 입력보다 우선하며, 팝업에는 `.env (••••xxxx)` 형태로 표시됩니다.
+- 확장 폴더를 배포용으로 압축할 때는 반드시 `bash scripts/pack.sh`를 사용하세요(`.env` 등 개발용 파일 자동 제외).
+
+## 권한 및 개인정보
+
+- **최소 권한**: `activeTab` + `scripting` 권한만 사용하며, 사용자가 번역 버튼 또는 단축키를 누른 활성 탭에만 스크립트를 주입합니다(`<all_urls>` 상시 접근 없음).
+- **선택적 API 권한**: DeepL / Anthropic 호스트 권한은 `optional_host_permissions`로 분리되어 있어, 해당 엔진으로 번역을 실행할 때만 허용을 요청합니다.
+- 자세한 내용은 [개인정보처리방침 (PRIVACY.md)](PRIVACY.md) 및 [보안 정책 (SECURITY.md)](SECURITY.md)을 참고하세요.
 
 ## 사용법
 
 1. 툴바의 iamTrans 아이콘을 눌러 팝업을 엽니다.
-2. 엔진과 표시 모드를 고릅니다. DeepL·Claude 키는 위의 `.env`로 넣거나, 팝업에 직접 입력할 수도 있습니다.
+2. 엔진과 표시 모드를 고릅니다. DeepL·Claude를 쓸 경우 API 키를 입력해 **저장**합니다.
 3. **번역**을 누르면 번역이 시작되고, **원문**을 누르면 원래대로 돌아갑니다.
 
 **단축키** `Alt+A` (macOS는 `Option+A`)로 현재 페이지 번역을 켜고 끌 수 있습니다. 팝업에서 마지막으로 고른 엔진과 모드를 사용합니다.
@@ -72,12 +91,14 @@ Chrome 내장 번역을 처음 쓸 때는 번역 모델을 내려받습니다(�
 
 | 파일 | 역할 |
 |---|---|
-| `manifest.json` | 확장 설정 |
+| `manifest.json` | 확장 설정 (최소 권한 MV3) |
 | `content.js` / `content.css` | 페이지에서 번역할 블록 찾기, 번역문 렌더링 |
-| `background.js` | DeepL / Claude API 호출 (API 키는 여기서만 읽음, `.env` 우선) |
-| `.env.example` | API 키 파일 견본 |
-| `popup.html` / `popup.js` | 설정 화면 |
+| `background.js` | DeepL / Claude API 호출, 키 금고 관리, 동적 스크립트 주입 |
+| `vault.js` | `PBKDF2` + `AES-GCM` 암호화 및 키 마스킹 |
 | `lib.js` | 공용 순수 함수 (자리표시자, 휴리스틱) |
+| `popup.html` / `popup.js` | 설정 화면 및 보안 모드 제어 |
+| `scripts/pack.sh` | 화이트리스트 기반 배포 ZIP 패키징 |
+| `.env.example` | 개발자용 API 키 파일 견본 |
 | `test.js` | 단위 검사: `node test.js` |
 
 설계와 조사 내용은 [docs/PLAN.md](docs/PLAN.md)를 참고하세요.
@@ -92,3 +113,11 @@ Chrome 내장 번역을 처음 쓸 때는 번역 모델을 내려받습니다(�
 - React 등 프레임워크가 해당 글자를 다시 그리면 영어로 돌아갈 수 있습니다.
 - iframe, Shadow DOM 안의 내용은 번역하지 않습니다.
 - 원문 언어는 영어로 고정되어 있습니다.
+
+## 라이선스
+
+Copyright (C) 2026 1ncarnati0n
+
+본 프로젝트는 [GNU General Public License v3.0](LICENSE)에 따라 배포됩니다.
+클로즈드 소스 통합이나 재배포 등 별도의 **상업적 라이선스(Dual Licensing)**가 필요한 경우 저작권자에게 문의해 주세요.
+추후 듀얼 라이선스 유지 및 상업화를 위해 외부 Pull Request 기여 시 CLA(Contributor License Agreement) 동의가 필요할 수 있습니다.
