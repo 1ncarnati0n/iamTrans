@@ -81,6 +81,11 @@
       .map((l) => l.match(/^\s*(?:export\s+)?([\w.]+)\s*=\s*(.*?)\s*$/)).filter(Boolean)
       .map(([, k, v]) => [k, v.replace(/^(['"])(.*)\1$/, '$2')]));
 
-  g.IAT = { splitPH, shouldTranslate, toDeeplHtml, fromDeeplHtml, distribute, parseEnv };
+  // Models API entries -> only those that accept what claude() sends (structured output, effort low).
+  const usableModels = (data) => data
+    .filter(({ capabilities: c }) => c?.structured_outputs?.supported && c.effort?.low?.supported)
+    .map((m) => ({ id: m.id, name: m.display_name || m.id }));
+
+  g.IAT = { splitPH, shouldTranslate, toDeeplHtml, fromDeeplHtml, distribute, parseEnv, usableModels };
   if (typeof module !== 'undefined') module.exports = g.IAT;
 })(globalThis);

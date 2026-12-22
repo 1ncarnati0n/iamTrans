@@ -30,10 +30,10 @@
   .field-actions { display: flex; align-items: center; gap: 6px; }
   .key-state { font-size: 11px; color: var(--muted); }
   .input-row { display: flex; gap: 6px; margin-top: 4px; }
-  .field input { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); font: inherit; }
+  .field input, .field select { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); font: inherit; }
   .input-row input { margin-top: 0; flex: 1; min-width: 0; }
-  .field input:focus { outline: none; border-color: var(--accent); }
-  .field input:disabled { background: var(--soft); }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+  .field input:disabled, .field select:disabled { background: var(--soft); }
 
   .security-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
   .subhint { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
@@ -93,12 +93,7 @@
           <button type="button" id="saveClaudeKey" class="mini-btn">저장</button>
         </div>
       </div>
-      <label class="field">모델<input type="text" id="claudeModel" list="models"></label>
-      <datalist id="models">
-        <option value="claude-opus-5-5">
-        <option value="claude-sonnet-5-5">
-        <option value="claude-haiku-5-5">
-      </datalist>
+      <label class="field">모델<select id="claudeModel"></select></label>
     </div>
 
     <div id="keySecurityBox" class="security-box" hidden>

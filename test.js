@@ -1,6 +1,6 @@
 // node test.js
 const assert = require('assert');
-const { splitPH, shouldTranslate, toDeeplHtml, fromDeeplHtml, distribute, parseEnv } = require('./lib.js');
+const { splitPH, shouldTranslate, toDeeplHtml, fromDeeplHtml, distribute, parseEnv, usableModels } = require('./lib.js');
 const { maskKey, encryptPayload, decryptPayload } = require('./vault.js');
 
 assert.deepStrictEqual(splitPH('Call ⟦0⟧ then ⟦1⟧.'), ['Call ', { id: 0 }, ' then ', { id: 1 }, '.']);
@@ -51,6 +51,16 @@ assert.strictEqual(distribute('⟦0⟧문서 읽기', { '-1': [0], 0: [] }), nul
 assert.deepStrictEqual(
   parseEnv('# keys\nDEEPL_API_KEY=abc:fx\r\n\nexport ANTHROPIC_API_KEY = "sk-ant-x"\nCLAUDE_MODEL=\'claude-haiku-5-5\'\n#X=1'),
   { DEEPL_API_KEY: 'abc:fx', ANTHROPIC_API_KEY: 'sk-ant-x', CLAUDE_MODEL: 'claude-haiku-5-5' });
+
+const caps = (so, low) => ({ structured_outputs: { supported: so }, effort: { low: { supported: low } } });
+assert.deepStrictEqual(
+  usableModels([
+    { id: 'a', display_name: 'A', capabilities: caps(true, true) },
+    { id: 'b', display_name: 'B', capabilities: caps(true, false) },
+    { id: 'c', display_name: 'C', capabilities: caps(false, true) },
+    { id: 'd', display_name: 'D', capabilities: null },
+  ]),
+  [{ id: 'a', name: 'A' }]);
 
 assert.strictEqual(maskKey(''), '');
 assert.strictEqual(maskKey('ab'), '••••');

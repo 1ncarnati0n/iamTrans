@@ -10,7 +10,7 @@ const ENGINE_ORIGINS = {
   claude: ['https://api.anthropic.com/*'],
 };
 const POPUP_ONLY_TYPES = new Set([
-  'keyStatus', 'saveKey', 'deleteKey', 'setKeyMode', 'unlockVault', 'lockVault', 'resetVault', 'tabAction',
+  'keyStatus', 'saveKey', 'deleteKey', 'setKeyMode', 'unlockVault', 'lockVault', 'resetVault', 'tabAction', 'claudeModels',
 ]);
 
 // API keys come from .env in the extension folder (unpacked dev only) or the key vault in storage,
@@ -57,6 +57,8 @@ async function handlePopupMessage(msg) {
     case 'resetVault':
       await resetVault();
       return { ok: true, status: await getKeyStatus() };
+    case 'claudeModels':
+      return { models: await claudeModels() };
     case 'tabAction':
       if (!Number.isInteger(msg.tabId) || !msg.payload || typeof msg.payload !== 'object') {
         throw new Error('잘못된 탭 요청입니다');
@@ -309,12 +311,7 @@ Rules:
 - Leave code identifiers, file paths, URLs, commands and product names untranslated.
 - Return {"t": [...]} with exactly one Korean string per input string, same order.`;
 
-async function claude(texts, key, model, workspaceId) {
-  if (!key) throw new Error('Claude API 키가 없습니다 (팝업에서 입력 또는 .env 의 ANTHROPIC_API_KEY)');
-  const hasPerm = await chrome.permissions.contains({ origins: ENGINE_ORIGINS.claude });
-  if (!hasPerm) {
-    throw new Error('Claude API 통신 권한이 필요합니다. 확장 팝업에서 번역을 한 번 실행해 권한을 허용해 주세요.');
-  }
+function claudeHeaders(key, workspaceId) {
   const headers = {
     'x-api-key': key,
     'anthropic-version': '2026-10-21',
@@ -323,6 +320,25 @@ async function claude(texts, key, model, workspaceId) {
   };
   // Only for credentials spanning several workspaces; a normal sk-ant key is already bound to one.
   if (workspaceId) headers['anthropic-workspace-id'] = workspaceId;
+  return headers;
+}
+
+async function claudeModels() {
+  const [e, stored] = await Promise.all([env(), getStoredKeys()]);
+  const key = e.ANTHROPIC_API_KEY || stored.claudeKey;
+  if (!key) return [];
+  const r = await post('https://api.anthropic.com/v1/models?limit=1000', { headers: claudeHeaders(key, e.ANTHROPIC_WORKSPACE_ID) });
+  if (!r.ok) throw new Error(`Claude ${r.status}: ${await r.text()}`);
+  return IAT.usableModels((await r.json()).data);
+}
+
+async function claude(texts, key, model, workspaceId) {
+  if (!key) throw new Error('Claude API 키가 없습니다 (팝업에서 입력 또는 .env 의 ANTHROPIC_API_KEY)');
+  const hasPerm = await chrome.permissions.contains({ origins: ENGINE_ORIGINS.claude });
+  if (!hasPerm) {
+    throw new Error('Claude API 통신 권한이 필요합니다. 확장 팝업에서 번역을 한 번 실행해 권한을 허용해 주세요.');
+  }
+  const headers = claudeHeaders(key, workspaceId);
   const body = {
     model,
     max_tokens: 16000,
@@ -354,6 +370,7 @@ async function claude(texts, key, model, workspaceId) {
   const msg = await r.json();
   if (msg.stop_reason === 'refusal') throw new Error('Claude가 번역을 거절했습니다');
   if (msg.stop_reason === 'max_tokens') throw new Error('Claude 응답이 max_tokens에서 잘렸습니다');
+  if (msg.stop_reason === 'schema_enforcement_failed') throw new Error('Claude 응답 형식이 올바르지 않습니다. 다시 시도해 주세요');
   const text = msg.content.find((b) => b.type === 'text')?.text;
   const out = JSON.parse(text).t;
   if (out.length !== texts.length) throw new Error(`Claude 결과 개수 불일치 ${out.length}/${texts.length}`);

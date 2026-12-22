@@ -10,6 +10,13 @@ const KEY_FIELDS = [
   { keyName: 'claudeKey', stateId: 'claudeKeyState', saveId: 'saveClaudeKey', clearId: 'clearClaudeKey' },
 ];
 
+// Shown until the live list arrives (no key yet, permission not granted, offline).
+let models = [
+  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
+  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' },
+  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+];
+
 let s;
 let keyStatus = null;
 let pendingVaultSetup = false;
@@ -64,14 +71,8 @@ function renderKeyStatus(st) {
     $(clearId).hidden = !info.configured || disabled;
   }
 
-  $('claudeModel').disabled = !!st.claudeModelFromEnv;
-  if (st.claudeModelFromEnv) {
-    $('claudeModel').value = '';
-    $('claudeModel').placeholder = '.env 에서 불러옴';
-  } else {
-    $('claudeModel').value = s.claudeModel;
-    $('claudeModel').placeholder = '';
-  }
+  renderModels();
+  loadModels();
 
   const modeRadio = document.querySelector(`[name=keyMode][value=${pendingVaultSetup ? 'encrypted' : st.keyMode}]`);
   if (modeRadio) modeRadio.checked = true;
@@ -80,6 +81,30 @@ function renderKeyStatus(st) {
   $('vaultSetupBox').hidden = !pendingVaultSetup;
   $('vaultLockedBox').hidden = pendingVaultSetup || !(st.keyMode === 'encrypted' && st.hasVault && st.locked);
   $('vaultUnlockedBox').hidden = pendingVaultSetup || !(st.keyMode === 'encrypted' && st.hasVault && !st.locked);
+}
+
+function renderModels() {
+  const fromEnv = !!keyStatus.claudeModelFromEnv;
+  const sel = $('claudeModel');
+  sel.disabled = fromEnv;
+  if (fromEnv) return sel.replaceChildren(new Option('.env 에서 불러옴', ''));
+  // Keep a saved model that is not in the list instead of silently switching to another one.
+  const list = models.some((m) => m.id === s.claudeModel) ? models : [{ id: s.claudeModel, name: s.claudeModel }, ...models];
+  sel.replaceChildren(...list.map((m) => new Option(m.name, m.id)));
+  sel.value = s.claudeModel;
+}
+
+async function loadModels() {
+  if (s.engine !== 'claude' || keyStatus.claudeModelFromEnv || keyStatus.locked || !keyStatus.keys.claudeKey.configured) return;
+  try {
+    if (!(await chrome.permissions.contains({ origins: ENGINE_ORIGINS.claude }))) return; // granted on the first translation
+    const res = await bg({ type: 'claudeModels' });
+    if (!res.models.length) return;
+    models = res.models;
+    renderModels();
+  } catch (e) {
+    status(`모델 목록을 불러오지 못했습니다: ${e.message}`);
+  }
 }
 
 async function refreshKeyStatus() {
@@ -102,9 +127,9 @@ async function ensureChromeModel() {
 
 (async () => {
   s = { ...DEFAULTS, ...(await chrome.storage.local.get(Object.keys(DEFAULTS))) };
+  s.claudeModel ||= DEFAULTS.claudeModel; // the old text field could be saved empty
   document.querySelector(`[name=engine][value=${s.engine}]`).checked = true;
   document.querySelector(`[name=mode][value=${s.mode}]`).checked = true;
-  $('claudeModel').value = s.claudeModel;
   show();
 
   await refreshKeyStatus();
@@ -139,6 +164,7 @@ async function ensureChromeModel() {
     s[key] = value.trim();
     chrome.storage.local.set({ [key]: s[key] });
     show();
+    if (key === 'engine') loadModels();
     if (key === 'mode') send({ type: 'mode', mode: s.mode }, { inject: false });
   });
 
